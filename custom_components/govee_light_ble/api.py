@@ -31,6 +31,9 @@ _HANDSHAKE_TIMEOUT = 5
 # (homebridge-govee's capture: 33 05 15 01 RR GG BB 00 00 00 00 00 FF).
 _SEGMENT_COLOR_SUFFIX = {"H3001": [0, 0, 0, 0, 0, 0xff]}
 _DEFAULT_SEGMENT_COLOR_SUFFIX = [0, 0, 0, 0, 0, 0xff, 0xff]
+# How many individually colourable sections a model has (bits in the colour
+# command's segment mask)
+SEGMENT_COUNTS = {"H3001": 8}
 
 
 def model_from_name(name: str | None) -> str | None:
@@ -60,6 +63,9 @@ class GoveeAPI:
         self._session: crypto.Session | None = None
         self._handshake_reply: asyncio.Future | None = None
         self._segment_color_suffix = _SEGMENT_COLOR_SUFFIX.get(model, _DEFAULT_SEGMENT_COLOR_SUFFIX)
+        self.segment_count = SEGMENT_COUNTS.get(model)
+        #true while sections have different colours, so a single colour is always sent
+        self._mixed = False
 
     @property
     def address(self):
@@ -292,8 +298,9 @@ class GoveeAPI:
         
     async def setColorBuffered(self, red: int, green: int, blue: int):
         """ adds the color to the transmit buffer """
-        if self.color == (red, green, blue):
+        if self.color == (red, green, blue) and not self._mixed:
             return None #nothing to do
+        self._mixed = False
         if self._segmented:
             await self._preparePacket(LedPacketCmd.COLOR, [LedColorType.SEGMENTS, 0x01, red, green, blue, *self._segment_color_suffix])
         else:
@@ -301,3 +308,15 @@ class GoveeAPI:
             await self._preparePacket(LedPacketCmd.COLOR, [LedColorType.SINGLE, red, green, blue])
             await self._preparePacket(LedPacketCmd.COLOR, [LedColorType.LEGACY, red, green, blue])
         await self.requestColorBuffered()
+
+    async def setSegmentColorsBuffered(self, colors: list[tuple[int, int, int]], segments: int):
+        """ adds colours for each section to the transmit buffer, repeating the list along the light """
+        masks: dict[tuple[int, int, int], int] = {}
+        for i in range(segments):
+            color = tuple(colors[i % len(colors)])
+            masks[color] = masks.get(color, 0) | (1 << i)
+        for (red, green, blue), mask in masks.items():
+            #the last two bytes are the segment mask, lowest section first
+            await self._preparePacket(LedPacketCmd.COLOR, [LedColorType.SEGMENTS, 0x01, red, green, blue, 0, 0, 0, 0, 0, mask & 0xff, (mask >> 8) & 0xff])
+        self._mixed = len(masks) > 1
+        self.color = tuple(colors[0])

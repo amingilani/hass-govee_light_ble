@@ -104,6 +104,13 @@ class GoveeCoordinator(DataUpdateCoordinator):
     async def setColorBuffered(self, red: int, green: int, blue: int):
         await self._api.setColorBuffered(red, green, blue)
 
+    @property
+    def segment_count(self) -> int | None:
+        return self._api.segment_count
+
+    async def setSegmentColorsBuffered(self, colors: list[tuple[int, int, int]], segments: int):
+        await self._api.setSegmentColorsBuffered(colors, segments)
+
     async def sendPacketBuffer(self):
         await self._api.sendPacketBuffer()
 

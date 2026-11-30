@@ -14,5 +14,21 @@
                 }
             }
         }
+    },
+    "services": {
+        "set_segment_colors": {
+            "name": "Set section colours",
+            "description": "Colours each section of the light separately. The colours repeat along the light, so red and green alternate.",
+            "fields": {
+                "colors": {
+                    "name": "Colours",
+                    "description": "RGB colours, e.g. [[255, 0, 0], [0, 255, 0]]."
+                },
+                "segments": {
+                    "name": "Sections",
+                    "description": "How many sections the light has. Known for the H3001 (8); needed for other models."
+                }
+            }
+        }
     }
 }

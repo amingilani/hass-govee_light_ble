@@ -1,6 +1,10 @@
 from __future__ import annotations
 
+import voluptuous as vol
+
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import config_validation as cv, entity_platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.device_registry import DeviceInfo
@@ -32,6 +36,19 @@ async def async_setup_entry(
     async_add_entities([
         GoveeBluetoothLight(coordinator)
     ], True)
+
+    entity_platform.async_get_current_platform().async_register_entity_service(
+        "set_segment_colors",
+        {
+            vol.Required("colors"): vol.All(
+                cv.ensure_list,
+                vol.Length(min=1),
+                [vol.All(vol.ExactSequence((cv.byte, cv.byte, cv.byte)), vol.Coerce(tuple))],
+            ),
+            vol.Optional("segments"): vol.All(vol.Coerce(int), vol.Range(min=1, max=16)),
+        },
+        "async_set_segment_colors",
+    )
 
 
 class GoveeBluetoothLight(CoordinatorEntity, LightEntity):
@@ -87,6 +104,17 @@ class GoveeBluetoothLight(CoordinatorEntity, LightEntity):
         await self.coordinator.sendPacketBuffer()
 
     
+    async def async_set_segment_colors(self, colors, segments=None):
+        """Colour each section, repeating the colours along the light (e.g. red, green alternates)."""
+        segments = segments or self.coordinator.segment_count
+        if segments is None:
+            raise ServiceValidationError(
+                f"How many sections {self.name} has isn't known: pass segments"
+            )
+        await self.coordinator.setStateBuffered(True)
+        await self.coordinator.setSegmentColorsBuffered(colors, segments)
+        await self.coordinator.sendPacketBuffer()
+
     async def async_turn_off(self, **kwargs):
         """Turn device off."""
         await self.coordinator.setStateBuffered(False)

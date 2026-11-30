@@ -1,0 +1,19 @@
+set_segment_colors:
+  target:
+    entity:
+      integration: govee_light_ble
+      domain: light
+  fields:
+    colors:
+      required: true
+      example: "[[255, 0, 0], [0, 255, 0]]"
+      selector:
+        object:
+    segments:
+      required: false
+      example: 8
+      selector:
+        number:
+          min: 1
+          max: 16
+          mode: box
