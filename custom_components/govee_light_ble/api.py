@@ -1,4 +1,5 @@
 import asyncio
+import re
 import bleak_retry_connector
 from bleak_retry_connector import BleakOutOfConnectionSlotsError
 from bleak.backends.characteristic import BleakGATTCharacteristic
@@ -10,6 +11,7 @@ from datetime import datetime, timedelta
 from homeassistant.core import HomeAssistant
 from homeassistant.components import bluetooth
 from .const import WRITE_CHARACTERISTIC_UUID, READ_CHARACTERISTIC_UUID
+from . import crypto
 from .api_utils import (
     LedPacketHead,
     LedPacketCmd,
@@ -24,13 +26,24 @@ _LOGGER = logging.getLogger(__name__)
 _SLOT_ERROR_THRESHOLD = 2
 _SLOT_BACKOFF_DURATION = timedelta(minutes=5)
 _MAX_CONNECTION_AGE = timedelta(hours=1)
+_HANDSHAKE_TIMEOUT = 5
+# What follows R, G, B in a segmented colour command. The H3001 takes one 0xff
+# (homebridge-govee's capture: 33 05 15 01 RR GG BB 00 00 00 00 00 FF).
+_SEGMENT_COLOR_SUFFIX = {"H3001": [0, 0, 0, 0, 0, 0xff]}
+_DEFAULT_SEGMENT_COLOR_SUFFIX = [0, 0, 0, 0, 0, 0xff, 0xff]
+
+
+def model_from_name(name: str | None) -> str | None:
+    """ Govee model (e.g. H3001) from a BLE name such as Govee_H3001_12D1 """
+    match = re.search(r"(?<![0-9A-Z])(H[0-9]{3}[0-9A-Z])(?![0-9A-Z])", (name or "").upper())
+    return match.group(1) if match else None
 
 class GoveeAPI:
     state: bool | None = None
     brightness: int | None = None
     color: tuple[int, ...] | None = None
 
-    def __init__(self, hass: HomeAssistant, ble_device: BLEDevice, update_callback, segmented: bool = False):
+    def __init__(self, hass: HomeAssistant, ble_device: BLEDevice, update_callback, segmented: bool = False, model: str | None = None):
         self._conn = None
         self._hass = hass
         self._ble_device = ble_device
@@ -42,6 +55,11 @@ class GoveeAPI:
         self._slot_error_count = 0
         self._slot_backoff_until: datetime | None = None
         self._lock = asyncio.Lock()
+        #models that ignore anything not wrapped in crypto.Session (see crypto.py)
+        self._encrypted = model in crypto.ENCRYPTED_MODELS
+        self._session: crypto.Session | None = None
+        self._handshake_reply: asyncio.Future | None = None
+        self._segment_color_suffix = _SEGMENT_COLOR_SUFFIX.get(model, _DEFAULT_SEGMENT_COLOR_SUFFIX)
 
     @property
     def address(self):
@@ -82,6 +100,8 @@ class GoveeAPI:
             self._hass, self.address, connectable=True
         ) or self._ble_device
 
+        #the session (and its counters) belongs to one connection
+        self._session = None
         self._client = await bleak_retry_connector.establish_connection(
             BleakClient,
             connectable_device,
@@ -90,6 +110,8 @@ class GoveeAPI:
         )
         try:
             await self._client.start_notify(READ_CHARACTERISTIC_UUID, self._handleReceive)
+            if self._encrypted:
+                await self._negotiateSession()
         except Exception:
             client = self._client
             self._client = None
@@ -100,10 +122,26 @@ class GoveeAPI:
             raise
         self._connected_at = datetime.now()
 
+    async def _negotiateSession(self):
+        """ the encrypted transport's handshake, once per connection """
+        self._handshake_reply = asyncio.get_running_loop().create_future()
+        try:
+            frame, tx_iv_key = crypto.build_handshake()
+            _LOGGER.debug("Sending handshake to %s: %s", self.address, frame.hex(" "))
+            await self._client.write_gatt_char(WRITE_CHARACTERISTIC_UUID, frame, False)
+            reply = await asyncio.wait_for(self._handshake_reply, _HANDSHAKE_TIMEOUT)
+        finally:
+            self._handshake_reply = None
+        rx_iv_key, dev_info = crypto.parse_handshake_response(reply)
+        _LOGGER.debug("Handshake with %s verified, it is a %s", self.address, dev_info[:5].decode(errors="replace"))
+        self._session = crypto.Session(tx_iv_key, rx_iv_key, dev_info)
+
     async def _transmitPacket(self, packet: LedPacket):
         """ transmit the actiual packet """
         #convert to bytes
         frame = await GoveeUtils.generateFrame(packet)
+        if self._encrypted:
+            frame = self._session.seal(frame)
         #transmit to UUID
         await self._client.write_gatt_char(WRITE_CHARACTERISTIC_UUID, frame, False)
 
@@ -128,6 +166,18 @@ class GoveeAPI:
 
     async def _handleReceive(self, characteristic: BleakGATTCharacteristic, frame: bytearray):
         """ receives packets async """
+        if self._encrypted:
+            if crypto.is_handshake_frame(frame):
+                if self._handshake_reply is not None and not self._handshake_reply.done():
+                    self._handshake_reply.set_result(bytes(frame))
+                return
+            if self._session is None:
+                return
+            try:
+                frame = bytearray(self._session.open(bytes(frame)))
+            except Exception:
+                _LOGGER.debug("Could not decrypt from %s: %s", self.address, bytes(frame).hex(" "))
+                return
         if not await GoveeUtils.verifyChecksum(frame):
             _LOGGER.warning("Received packet with bad checksum, ignoring")
             return
@@ -245,7 +295,7 @@ class GoveeAPI:
         if self.color == (red, green, blue):
             return None #nothing to do
         if self._segmented:
-            await self._preparePacket(LedPacketCmd.COLOR, [LedColorType.SEGMENTS, 0x01, red, green, blue, 0, 0, 0, 0, 0, 0xff, 0xff])
+            await self._preparePacket(LedPacketCmd.COLOR, [LedColorType.SEGMENTS, 0x01, red, green, blue, *self._segment_color_suffix])
         else:
             #legacy devices
             await self._preparePacket(LedPacketCmd.COLOR, [LedColorType.SINGLE, red, green, blue])

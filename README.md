@@ -53,6 +53,18 @@ rm govee_light_ble.zip
 From the Home Assistant front page go to `Configuration` and then select `Devices & Services` from the list.
 Use the `Add Integration` button in the bottom right to add a new integration called `Govee Bluetooth Lights`.
 
+### Encrypted models (H3001)
+
+Some newer models, such as the H3001 solar string lights, ignore commands
+unless they're encrypted: each connection starts with a handshake, then every
+frame is wrapped in AES-128-GCM ([`crypto.py`](custom_components/govee_light_ble/crypto.py)).
+This is used automatically for the models listed in `crypto.ENCRYPTED_MODELS`.
+Leave **segmented** on when adding an H3001.
+
+The protocol was worked out in [homebridge-govee](https://github.com/homebridge-plugins/homebridge-govee/issues/1328);
+`tests/test_crypto.py` checks this implementation against its frames captured
+from a real H3001 (`python3 tests/test_crypto.py`, needs `cryptography`).
+
 ## Help and Contribution
 
 If you find a problem, feel free to report it and I will do my best to help you.
