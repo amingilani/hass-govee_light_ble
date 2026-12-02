@@ -65,6 +65,35 @@ The protocol was worked out in [homebridge-govee](https://github.com/homebridge-
 `tests/test_crypto.py` checks this implementation against its frames captured
 from a real H3001 (`python3 tests/test_crypto.py`, needs `cryptography`).
 
+### Wi-Fi lights: single bulbs and sections (H70C5)
+
+Some Govee lights take no commands over Bluetooth at all, such as the H70C5
+(Christmas String Lights 2, 300 bulbs on Matter over Wi-Fi), but do over
+Govee's **LAN API**, once **LAN Control** is switched on for the light in
+the Govee app. They needn't be added as devices: two actions take the
+light's IP address ([`lan.py`](custom_components/govee_light_ble/lan.py)):
+
+- `govee_light_ble.lan_set_bulbs`: a colour for each bulb, counting from 0
+  at the plug (`null` for the background, off by default), at most 24
+  different colours at once. It's sent as a still picture, the way the app's
+  drawing mode does it, so the light holds it.
+- `govee_light_ble.lan_set_segments`: a colour for each section, repeating
+  along the light (the H70C5 has 10 sections of 30 bulbs).
+
+```yaml
+action: govee_light_ble.lan_set_bulbs
+data:
+  host: 192.168.86.55
+  colors: >-
+    {% set ns = namespace(c=[]) %}{% for i in range(300) %}{% set ns.c = ns.c + [[255, 0, 0] if i % 2 else [0, 255, 0]] %}{% endfor %}{{ ns.c }}
+```
+
+The picture format was worked out by
+[ha-liday-show](https://github.com/gdeboos/ha-liday-show) (MIT) from the
+app's traffic; `tests/test_lan.py` checks this implementation against its
+packets, which held on a real H70C5 (`python3 tests/test_lan.py`). The light
+keeps up with about 4 pictures a second.
+
 ## Help and Contribution
 
 If you find a problem, feel free to report it and I will do my best to help you.

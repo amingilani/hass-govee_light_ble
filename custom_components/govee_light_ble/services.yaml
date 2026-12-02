@@ -17,3 +17,48 @@ set_segment_colors:
           min: 1
           max: 16
           mode: box
+lan_set_bulbs:
+  fields:
+    host:
+      required: true
+      example: "192.168.86.55"
+      selector:
+        text:
+    colors:
+      required: true
+      example: "[[255, 0, 0], [0, 255, 0], null, [0, 0, 255]]"
+      selector:
+        object:
+    background:
+      required: false
+      example: "[0, 0, 0]"
+      selector:
+        object:
+    brightness:
+      required: false
+      example: 100
+      selector:
+        number:
+          min: 1
+          max: 100
+          unit_of_measurement: "%"
+lan_set_segments:
+  fields:
+    host:
+      required: true
+      example: "192.168.86.55"
+      selector:
+        text:
+    colors:
+      required: true
+      example: "[[255, 0, 0], [0, 255, 0]]"
+      selector:
+        object:
+    segments:
+      required: false
+      example: 10
+      selector:
+        number:
+          min: 1
+          max: 56
+          mode: box

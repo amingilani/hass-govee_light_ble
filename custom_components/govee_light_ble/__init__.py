@@ -2,14 +2,19 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Callable
+import voluptuous as vol
+
 from homeassistant.components import bluetooth
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.typing import ConfigType
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.exceptions import ConfigEntryNotReady, ServiceValidationError
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 
+from . import lan
 from .coordinator import GoveeCoordinator
 from .const import DOMAIN
 
@@ -17,6 +22,43 @@ import logging
 _LOGGER = logging.getLogger(__name__)
 
 PLATFORMS: list[Platform] = [Platform.LIGHT]
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+_RGB = vol.All(vol.ExactSequence((cv.byte, cv.byte, cv.byte)), vol.Coerce(tuple))
+
+#lights over Wi-Fi (Govee's LAN API, see lan.py), by address rather than
+#entity: they aren't Bluetooth devices of this integration
+LAN_SET_BULBS_SCHEMA = vol.Schema({
+    vol.Required("host"): cv.string,
+    vol.Required("colors"): vol.All(cv.ensure_list, vol.Length(min=1, max=2000), [vol.Any(None, _RGB)]),
+    vol.Optional("background", default=(0, 0, 0)): _RGB,
+    vol.Optional("brightness", default=100): vol.All(vol.Coerce(int), vol.Range(min=1, max=100)),
+})
+LAN_SET_SEGMENTS_SCHEMA = vol.Schema({
+    vol.Required("host"): cv.string,
+    vol.Required("colors"): vol.All(cv.ensure_list, vol.Length(min=1), [_RGB]),
+    vol.Optional("segments", default=10): vol.All(vol.Coerce(int), vol.Range(min=1, max=56)),
+})
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register the Wi-Fi actions, which need no config entry"""
+
+    async def lan_set_bulbs(call: ServiceCall) -> None:
+        background = call.data["background"]
+        try:
+            groups = lan.bulb_groups(call.data["colors"], background)
+        except ValueError as err:
+            raise ServiceValidationError(str(err)) from err
+        await lan.send(call.data["host"], lan.picture_packets(groups, background, call.data["brightness"]))
+
+    async def lan_set_segments(call: ServiceCall) -> None:
+        await lan.send(call.data["host"], lan.segment_packets(call.data["colors"], call.data["segments"]))
+
+    hass.services.async_register(DOMAIN, "lan_set_bulbs", lan_set_bulbs, schema=LAN_SET_BULBS_SCHEMA)
+    hass.services.async_register(DOMAIN, "lan_set_segments", lan_set_segments, schema=LAN_SET_SEGMENTS_SCHEMA)
+    return True
 
 @dataclass
 class RuntimeData:

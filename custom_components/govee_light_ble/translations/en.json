@@ -1,34 +1,74 @@
 {
-    "config": {
-        "step": {
-            "user": {
-                "title": "Govee BLE setup",
-                "description": "Select one of the devices found.",
-                "data": {
-                    "address": "Device"
-                }
-            },
-            "bluetooth_confirm": {
-                "data": {
-                    "segmented": "Is this an LED strip with individually controllable segments?"
-                }
-            }
+  "config": {
+    "step": {
+      "user": {
+        "title": "Govee BLE setup",
+        "description": "Select one of the devices found.",
+        "data": {
+          "address": "Device"
         }
-    },
-    "services": {
-        "set_segment_colors": {
-            "name": "Set section colours",
-            "description": "Colours each section of the light separately. The colours repeat along the light, so red and green alternate.",
-            "fields": {
-                "colors": {
-                    "name": "Colours",
-                    "description": "RGB colours, e.g. [[255, 0, 0], [0, 255, 0]]."
-                },
-                "segments": {
-                    "name": "Sections",
-                    "description": "How many sections the light has. Known for the H3001 (8); needed for other models."
-                }
-            }
+      },
+      "bluetooth_confirm": {
+        "data": {
+          "segmented": "Is this an LED strip with individually controllable segments?"
         }
+      }
     }
+  },
+  "services": {
+    "set_segment_colors": {
+      "name": "Set section colours",
+      "description": "Colours each section of the light separately. The colours repeat along the light, so red and green alternate.",
+      "fields": {
+        "colors": {
+          "name": "Colours",
+          "description": "RGB colours, e.g. [[255, 0, 0], [0, 255, 0]]."
+        },
+        "segments": {
+          "name": "Sections",
+          "description": "How many sections the light has. Known for the H3001 (8); needed for other models."
+        }
+      }
+    },
+    "lan_set_bulbs": {
+      "name": "Set bulb colours (Wi-Fi)",
+      "description": "Colours each bulb of a Govee light over its LAN API (LAN Control on in the Govee app), such as the H70C5 string lights. Bulbs count from 0 at the plug.",
+      "fields": {
+        "host": {
+          "name": "Address",
+          "description": "The light's IP address."
+        },
+        "colors": {
+          "name": "Colours",
+          "description": "One RGB colour per bulb, from the plug; null leaves a bulb at the background. At most 24 different colours."
+        },
+        "background": {
+          "name": "Background",
+          "description": "RGB colour of every bulb not given one (default off)."
+        },
+        "brightness": {
+          "name": "Brightness",
+          "description": "Brightness of the picture, 1 to 100."
+        }
+      }
+    },
+    "lan_set_segments": {
+      "name": "Set section colours (Wi-Fi)",
+      "description": "Colours each section of a Govee light over its LAN API. The colours repeat along the light. The H70C5 has 10 sections of 30 bulbs.",
+      "fields": {
+        "host": {
+          "name": "Address",
+          "description": "The light's IP address."
+        },
+        "colors": {
+          "name": "Colours",
+          "description": "RGB colours, e.g. [[255, 0, 0], [0, 255, 0]]."
+        },
+        "segments": {
+          "name": "Sections",
+          "description": "How many sections the light has (10 for the H70C5)."
+        }
+      }
+    }
+  }
 }
