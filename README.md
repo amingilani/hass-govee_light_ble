@@ -94,6 +94,9 @@ app's traffic; `tests/test_lan.py` checks this implementation against its
 packets, which held on a real H70C5 (`python3 tests/test_lan.py`). The light
 keeps up with about 4 pictures a second.
 
+Notes and tools for playing the app's own effects on the light, which it
+runs smoothly itself: [`tools/effects`](tools/effects/README.md).
+
 ## Help and Contribution
 
 If you find a problem, feel free to report it and I will do my best to help you.
