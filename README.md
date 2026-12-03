@@ -77,6 +77,10 @@ light's IP address ([`lan.py`](custom_components/govee_light_ble/lan.py)):
   at the plug (`null` for the background, off by default), at most 24
   different colours at once. It's sent as a still picture, the way the app's
   drawing mode does it, so the light holds it.
+- `govee_light_ble.lan_set_scene`: one of the Govee app's effects, which the
+  light runs itself: by its code (Rainbow is 22 on the H70C5), with its data
+  for those that have some. Both are in Govee's effect library for the
+  model; see [`tools/effects`](tools/effects/README.md).
 - `govee_light_ble.lan_set_segments`: a colour for each section, repeating
   along the light (the H70C5 has 10 sections of 30 bulbs).
 

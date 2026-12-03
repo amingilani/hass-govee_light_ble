@@ -22,7 +22,8 @@ nothing about an account.
 
 ## Playing an effect
 
-`scene.py <host> <sceneCode> [scenceParam]` plays one, as the app does:
+`scene.py <host> <sceneCode> [scenceParam]` plays one, as the app does (in
+Home Assistant, the `govee_light_ble.lan_set_scene` action does the same):
 
 1. The param, if any, as a3 multi-packets of kind `02` (`lan.multi_packets`)
 2. `33 05 04 <code low> <code high>`

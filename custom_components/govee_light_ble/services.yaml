@@ -62,3 +62,23 @@ lan_set_segments:
           min: 1
           max: 56
           mode: box
+lan_set_scene:
+  fields:
+    host:
+      required: true
+      example: "192.168.86.55"
+      selector:
+        text:
+    code:
+      required: true
+      example: 22
+      selector:
+        number:
+          min: 0
+          max: 65535
+          mode: box
+    param:
+      required: false
+      example: "AykAAv8ZAAH/cgH+FBQBABQG..."
+      selector:
+        text:

@@ -40,6 +40,7 @@ MAX_PICTURE_COLOURS = 24
 # Picture header: the "Gradient" effect at speed 0 holds a picture still
 _EFFECT_STILL = 0x0F
 _PICTURE_KIND = 0x03
+_SCENE_KIND = 0x02
 _SHOW_PICTURE = bytes([0x33, 0x05, 0x0A, 0x20, 0x03])
 
 RGB = tuple[int, int, int]
@@ -114,6 +115,16 @@ def bulb_groups(colors: list[RGB | None], background: RGB = (0, 0, 0)) -> dict[R
 def picture_packets(groups: dict[RGB, list[int]], background: RGB = (0, 0, 0), brightness: int = 100) -> list[bytes]:
     """Everything to send for a picture: its upload, then the show command"""
     return multi_packets(picture(groups, background, brightness), _PICTURE_KIND) + [ble_packet(_SHOW_PICTURE)]
+
+
+def scene_packets(code: int, param: bytes = b"") -> list[bytes]:
+    """One of the app's effects (scenes), as the app sends it: the effect's
+    data from Govee's effect library (`scenceParam`), if it has any, then
+    `33 05 04` and its code. See tools/effects"""
+    if not 0 <= code <= 0xFFFF:
+        raise ValueError("code must be 0 to 65535")
+    packets = multi_packets(param, _SCENE_KIND) if param else []
+    return packets + [ble_packet(bytes([0x33, 0x05, 0x04, code & 0xFF, code >> 8]))]
 
 
 def messages(packets: list[bytes]) -> list[bytes]:

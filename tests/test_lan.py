@@ -62,6 +62,23 @@ def test_messages_hold_at_most_twelve_packets():
     assert base64.b64decode(sent[2][0]) == packets[24]
 
 
+# Govee's built-in Rainbow, and Classic Christmas with its data from the
+# effect library: both played this way on a real H70C5
+CLASSIC_CHRISTMAS = "AykAAv8ZAAH/cgH+FBQBABQG/38A/9aS////SYoA/08A0R8AAACAAACAAyAAAv8ZAAH/ZQP+FBQDABQD/38A/9aS/08AAACAAgD5AhoAAAABAAE+PgAAFBQDABQB/38AAACAAgD5AQ=="
+
+
+def test_scene_by_code_alone():
+    assert lan.scene_packets(22) == [bytes.fromhex("330504160000000000000000000000000000" "0024")]
+
+
+def test_scene_with_its_data():
+    packets = lan.scene_packets(34034, base64.b64decode(CLASSIC_CHRISTMAS))
+    assert len(packets) == 8
+    assert packets[0] == bytes.fromhex("a3 00 01 07 02 03 29 00 02 ff 19 00 01 ff 72 01 fe 14 14 1a".replace(" ", ""))
+    assert packets[6] == bytes.fromhex("a3 ff 02 00 f9 01 00 00 00 00 00 00 00 00 00 00 00 00 00 a6".replace(" ", ""))
+    assert packets[7] == bytes.fromhex("33 05 04 f2 84 00 00 00 00 00 00 00 00 00 00 00 00 00 00 44".replace(" ", ""))
+
+
 if __name__ == "__main__":
     for name, test in list(globals().items()):
         if name.startswith("test_"):

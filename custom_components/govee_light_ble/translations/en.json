@@ -69,6 +69,24 @@
           "description": "How many sections the light has (10 for the H70C5)."
         }
       }
+    },
+    "lan_set_scene": {
+      "name": "Play an effect (Wi-Fi)",
+      "description": "Plays one of the Govee app's effects (scenes) on a light over its LAN API, so the light runs it itself. Codes and data are in Govee's effect library for the model (see tools/effects in this repository); Rainbow on the H70C5 is 22.",
+      "fields": {
+        "host": {
+          "name": "Address",
+          "description": "The light's IP address."
+        },
+        "code": {
+          "name": "Effect code",
+          "description": "The effect's sceneCode in the library."
+        },
+        "param": {
+          "name": "Effect data",
+          "description": "The effect's scenceParam in the library (base64), for effects that have one. Leave out for built-in ones such as Rainbow."
+        }
+      }
     }
   }
 }

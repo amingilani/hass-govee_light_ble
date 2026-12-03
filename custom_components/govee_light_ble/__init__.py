@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Callable
+import base64
+import binascii
 import voluptuous as vol
 
 from homeassistant.components import bluetooth
@@ -40,6 +42,11 @@ LAN_SET_SEGMENTS_SCHEMA = vol.Schema({
     vol.Required("colors"): vol.All(cv.ensure_list, vol.Length(min=1), [_RGB]),
     vol.Optional("segments", default=10): vol.All(vol.Coerce(int), vol.Range(min=1, max=56)),
 })
+LAN_SET_SCENE_SCHEMA = vol.Schema({
+    vol.Required("host"): cv.string,
+    vol.Required("code"): vol.All(vol.Coerce(int), vol.Range(min=0, max=0xFFFF)),
+    vol.Optional("param", default=""): cv.string,
+})
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -56,7 +63,15 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def lan_set_segments(call: ServiceCall) -> None:
         await lan.send(call.data["host"], lan.segment_packets(call.data["colors"], call.data["segments"]))
 
+    async def lan_set_scene(call: ServiceCall) -> None:
+        try:
+            param = base64.b64decode(call.data["param"], validate=True)
+        except binascii.Error as err:
+            raise ServiceValidationError("param must be base64, as in Govee's effect library") from err
+        await lan.send(call.data["host"], lan.scene_packets(call.data["code"], param))
+
     hass.services.async_register(DOMAIN, "lan_set_bulbs", lan_set_bulbs, schema=LAN_SET_BULBS_SCHEMA)
+    hass.services.async_register(DOMAIN, "lan_set_scene", lan_set_scene, schema=LAN_SET_SCENE_SCHEMA)
     hass.services.async_register(DOMAIN, "lan_set_segments", lan_set_segments, schema=LAN_SET_SEGMENTS_SCHEMA)
     return True
 
