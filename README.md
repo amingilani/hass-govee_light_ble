@@ -70,7 +70,7 @@ from a real H3001 (`python3 tests/test_crypto.py`, needs `cryptography`).
 Some Govee lights take no commands over Bluetooth at all, such as the H70C5
 (Christmas String Lights 2, 300 bulbs on Matter over Wi-Fi), but do over
 Govee's **LAN API**, once **LAN Control** is switched on for the light in
-the Govee app. They needn't be added as devices: two actions take the
+the Govee app. They needn't be added as devices: three actions take the
 light's IP address ([`lan.py`](custom_components/govee_light_ble/lan.py)):
 
 - `govee_light_ble.lan_set_bulbs`: a colour for each bulb, counting from 0
